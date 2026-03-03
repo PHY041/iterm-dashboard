@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iTerm Session Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: #161b22;
+            border-bottom: 1px solid #30363d;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #f0f6fc;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 16px;
+        }
+
+        .stat {
+            background: #21262d;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .stat-value {
+            color: #58a6ff;
+            font-weight: 600;
+        }
+
+        .container {
+            display: flex;
+            height: calc(100vh - 60px);
+        }
+
+        .sidebar {
+            width: 240px;
+            background: #161b22;
+            border-right: 1px solid #30363d;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #8b949e;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .group-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 4px;
+            transition: background 0.15s;
+        }
+
+        .group-item:hover {
+            background: #21262d;
+        }
+
+        .group-item.active {
+            background: #388bfd26;
+            color: #58a6ff;
+        }
+
+        .group-count {
+            background: #30363d;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+
+        .main {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s;
+        }
+
+        .btn:hover {
+            background: #30363d;
+        }
+
+        .btn-primary {
+            background: #238636;
+            border-color: #238636;
+        }
+
+        .btn-primary:hover {
+            background: #2ea043;
+        }
+
+        .session-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .session-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: border-color 0.15s;
+        }
+
+        .session-card:hover {
+            border-color: #58a6ff;
+        }
+
+        .session-header {
+            padding: 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .session-title {
+            font-size: 15px;
+            font-weight: 500;
+            color: #f0f6fc;
+            margin-bottom: 6px;
+        }
+
+        .session-info {
+            margin-bottom: 8px;
+        }
+
+        .session-info-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+            margin-bottom: 3px;
+        }
+
+        .session-info-row .icon {
+            width: 14px;
+            text-align: center;
+        }
+
+        .session-info-row .path {
+            font-family: monospace;
+            color: #58a6ff;
+        }
+
+        .session-info-row .summary {
+            color: #c9d1d9;
+            max-width: 400px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .session-info-row .time {
+            color: #7ee787;
+        }
+
+        .session-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .tag {
+            background: #388bfd26;
+            color: #58a6ff;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .tag .remove {
+            cursor: pointer;
+            opacity: 0.7;
+        }
+
+        .tag .remove:hover {
+            opacity: 1;
+        }
+
+        .add-tag-btn {
+            background: transparent;
+            border: 1px dashed #30363d;
+            color: #8b949e;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .add-tag-btn:hover {
+            border-color: #58a6ff;
+            color: #58a6ff;
+        }
+
+        .session-tty {
+            color: #8b949e;
+            font-size: 12px;
+            font-family: monospace;
+        }
+
+        .focus-btn {
+            background: #1f6feb;
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: background 0.15s;
+        }
+
+        .focus-btn:hover {
+            background: #388bfd;
+        }
+
+        .focus-btn:active {
+            background: #58a6ff;
+        }
+
+        .session-details {
+            display: none;
+            border-top: 1px solid #30363d;
+            padding: 16px;
+            background: #0d1117;
+        }
+
+        .session-card.expanded .session-details {
+            display: block;
+        }
+
+        .detail-section {
+            margin-bottom: 16px;
+        }
+
+        .detail-section h4 {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #8b949e;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        .message-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .message {
+            padding: 10px 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .message.user {
+            background: #21262d;
+            border-left: 3px solid #58a6ff;
+        }
+
+        .message.assistant {
+            background: #161b22;
+            border-left: 3px solid #238636;
+        }
+
+        .message-role {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #8b949e;
+            margin-bottom: 4px;
+        }
+
+        .tools-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .tool-badge {
+            background: #30363d;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: monospace;
+        }
+
+        .files-list {
+            font-family: monospace;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .files-list div {
+            padding: 4px 0;
+            border-bottom: 1px solid #21262d;
+        }
+
+        .note-input {
+            width: 100%;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 10px;
+            color: #c9d1d9;
+            font-size: 13px;
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .note-input:focus {
+            outline: none;
+            border-color: #58a6ff;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #8b949e;
+        }
+
+        .expand-icon {
+            color: #8b949e;
+            transition: transform 0.2s;
+        }
+
+        .session-card.expanded .expand-icon {
+            transform: rotate(90deg);
+        }
+
+        .tag-input-wrapper {
+            display: none;
+            position: relative;
+        }
+
+        .tag-input-wrapper.active {
+            display: inline-block;
+        }
+
+        .tag-input {
+            background: #0d1117;
+            border: 1px solid #58a6ff;
+            border-radius: 12px;
+            padding: 3px 10px;
+            font-size: 12px;
+            color: #c9d1d9;
+            width: 100px;
+            outline: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #8b949e;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 8px;
+            color: #c9d1d9;
+        }
+
+        /* Timeline */
+        .detail-tabs { display: flex; gap: 0; border-bottom: 1px solid #30363d; margin-bottom: 12px; }
+        .detail-tab { padding: 8px 16px; font-size: 12px; cursor: pointer; color: #8b949e; border-bottom: 2px solid transparent; transition: all 0.15s; }
+        .detail-tab:hover { color: #c9d1d9; }
+        .detail-tab.active { color: #f0f6fc; border-bottom-color: #58a6ff; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .timeline-container { max-height: 500px; overflow-y: auto; }
+        .timeline-event { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-bottom: 1px solid #21262d; font-size: 12px; }
+        .timeline-event:hover { background: #161b22; }
+        .timeline-event.user-message { background: #21262d40; border-left: 3px solid #58a6ff; padding: 8px 12px; border-radius: 4px; margin: 8px 0; font-style: italic; color: #c9d1d9; border-bottom: none; }
+        .timeline-time { color: #8b949e; font-family: monospace; min-width: 40px; flex-shrink: 0; }
+        .timeline-icon { min-width: 18px; text-align: center; flex-shrink: 0; }
+        .timeline-label { color: #7ee787; min-width: 50px; flex-shrink: 0; }
+        .timeline-target { color: #8b949e; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* Pin selector modal */
+        .pin-modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 100; display: flex; align-items: center; justify-content: center; }
+        .pin-modal-content { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 20px; width: 500px; max-height: 70vh; overflow-y: auto; }
+        .pin-modal h3 { margin-bottom: 12px; color: #f0f6fc; font-size: 16px; }
+        .pin-option { padding: 10px 12px; border: 1px solid #30363d; border-radius: 6px; margin-bottom: 8px; cursor: pointer; transition: all 0.15s; }
+        .pin-option:hover { border-color: #58a6ff; background: #21262d; }
+        .pin-option .pin-title { color: #f0f6fc; font-size: 13px; margin-bottom: 4px; }
+        .pin-option .pin-meta { color: #8b949e; font-size: 11px; }
+        .pin-badge { background: #238636; color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+        .unpin-btn { background: #da3633; border: none; color: white; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; }
+
+        /* Card stats */
+        .card-stats { display: flex; align-items: center; gap: 12px; font-size: 11px; margin-top: 4px; }
+        .card-stats .stat-item { display: flex; align-items: center; gap: 3px; }
+        .card-last-tool { color: #f0883e; font-family: monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+
+        /* 预定义标签颜色 */
+        .tag[data-tag="claude-core"] { background: #8957e526; color: #a371f7; }
+        .tag[data-tag="terminal"] { background: #238636; color: #3fb950; }
+        .tag[data-tag="infra"] { background: #da3633; color: #f85149; }
+        .tag[data-tag="content"] { background: #d29922; color: #d29922; background: #d2992226; }
+        .tag[data-tag="project"] { background: #1f6feb26; color: #58a6ff; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🖥️ iTerm Session Dashboard</h1>
+        <div class="header-stats">
+            <div class="stat">活跃: <span class="stat-value" id="total-count">-</span></div>
+            <div class="stat">分组: <span class="stat-value" id="group-count">-</span></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <h3>视图</h3>
+            <div id="view-tabs">
+                <div class="group-item active" data-view="active" onclick="switchView('active')">
+                    <span>🖥️ 活跃窗口</span>
+                    <span class="group-count" id="active-count">-</span>
+                </div>
+                <div class="group-item" data-view="history" onclick="switchView('history')">
+                    <span>📜 Session 历史</span>
+                    <span class="group-count" id="history-count">-</span>
+                </div>
+            </div>
+
+            <div id="active-filters">
+                <h3 style="margin-top: 24px;">分组过滤</h3>
+                <div id="group-list">
+                    <div class="group-item active" data-filter="all">
+                        <span>📋 全部</span>
+                        <span class="group-count" id="all-count">-</span>
+                    </div>
+                    <div class="group-item" data-filter="ungrouped">
+                        <span>📭 未分组</span>
+                        <span class="group-count" id="ungrouped-count">-</span>
+                    </div>
+                </div>
+
+                <h3 style="margin-top: 24px;">快速标签</h3>
+                <div id="quick-tags" style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    <span class="tag" data-tag="claude-core" style="cursor: pointer;">claude-core</span>
+                    <span class="tag" data-tag="terminal" style="cursor: pointer;">terminal</span>
+                    <span class="tag" data-tag="infra" style="cursor: pointer;">infra</span>
+                    <span class="tag" data-tag="content" style="cursor: pointer;">content</span>
+                    <span class="tag" data-tag="project" style="cursor: pointer;">project</span>
+                </div>
+            </div>
+
+            <div id="history-filters" style="display: none;">
+                <h3 style="margin-top: 24px;">搜索历史</h3>
+                <input type="text" id="history-search" placeholder="搜索 session..."
+                       style="width: 100%; padding: 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; font-size: 13px;"
+                       oninput="filterHistory()">
+            </div>
+        </div>
+
+        <div class="main">
+            <div class="toolbar">
+                <button class="btn btn-primary" onclick="refreshSessions()">
+                    🔄 刷新
+                </button>
+                <button class="btn" onclick="expandAll()">
+                    📖 展开全部
+                </button>
+                <button class="btn" onclick="collapseAll()">
+                    📕 收起全部
+                </button>
+            </div>
+
+            <div id="session-list" class="session-list">
+                <div class="loading">加载中...</div>
+            </div>
+
+            <div id="history-list" class="session-list" style="display: none;">
+                <div class="loading">加载历史中...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sessions = [];
+        let history = [];
+        let currentFilter = 'all';
+        let currentView = 'active';
+        let selectedSessionForTag = null;
+
+        async function fetchSessions() {
+            const res = await fetch('/api/sessions');
+            sessions = await res.json();
+            document.getElementById('active-count').textContent = sessions.length;
+            renderSessions();
+            updateStats();
+        }
+
+        async function fetchHistory() {
+            const res = await fetch('/api/history');
+            history = await res.json();
+            document.getElementById('history-count').textContent = history.length;
+            renderHistory();
+        }
+
+        function switchView(view) {
+            currentView = view;
+
+            // Update tab active state
+            document.querySelectorAll('#view-tabs .group-item').forEach(el => {
+                el.classList.toggle('active', el.dataset.view === view);
+            });
+
+            // Show/hide content
+            document.getElementById('session-list').style.display = view === 'active' ? 'flex' : 'none';
+            document.getElementById('history-list').style.display = view === 'history' ? 'flex' : 'none';
+            document.getElementById('active-filters').style.display = view === 'active' ? 'block' : 'none';
+            document.getElementById('history-filters').style.display = view === 'history' ? 'block' : 'none';
+
+            // Load history if needed
+            if (view === 'history' && history.length === 0) {
+                fetchHistory();
+            }
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            const searchTerm = document.getElementById('history-search')?.value?.toLowerCase() || '';
+
+            let filtered = history;
+            if (searchTerm) {
+                filtered = history.filter(h =>
+                    (h.summary || '').toLowerCase().includes(searchTerm) ||
+                    (h.custom_title || '').toLowerCase().includes(searchTerm) ||
+                    (h.project_path || '').toLowerCase().includes(searchTerm) ||
+                    (h.first_prompt || '').toLowerCase().includes(searchTerm)
+                );
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>没有找到 Session</h3>
+                        <p>尝试其他搜索词</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(h => `
+                <div class="session-card" data-session-id="${h.session_id}">
+                    <div class="session-header" style="cursor: default;">
+                        <div style="flex: 1;">
+                            <div class="session-title">${escapeHtml(h.custom_title || h.summary || 'Untitled Session')}</div>
+                            <div class="session-info">
+                                ${h.project_path ? `
+                                    <div class="session-info-row">
+                                        <span class="icon">📁</span>
+                                        <span class="path">${escapeHtml(h.project_path)}</span>
+                                    </div>
+                                ` : ''}
+                                ${h.summary && h.custom_title ? `
+                                    <div class="session-info-row">
+                                        <span class="icon">📝</span>
+                                        <span class="summary" title="${escapeHtml(h.summary)}">${escapeHtml(h.summary)}</span>
+                                    </div>
+                                ` : ''}
+                                <div class="session-info-row">
+                                    <span class="icon">⏰</span>
+                                    <span class="time">${escapeHtml(h.last_active || '未知')}活跃</span>
+                                    ${h.message_count ? `<span style="color: #8b949e;">· ${h.message_count} 条消息</span>` : ''}
+                                    ${h.git_branch ? `<span style="color: #a371f7;">· ${h.git_branch}</span>` : ''}
+                                </div>
+                                ${h.first_prompt ? `
+                                    <div class="session-info-row" style="margin-top: 4px;">
+                                        <span class="icon">💬</span>
+                                        <span style="color: #8b949e; font-style: italic;">"${escapeHtml(h.first_prompt.slice(0, 60))}${h.first_prompt.length > 60 ? '...' : ''}"</span>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
+                            <button class="focus-btn" onclick="resumeSession('${h.session_id}')" style="background: #238636;">
+                                ▶️ 恢复 Session
+                            </button>
+                            <span class="session-tty" style="font-size: 10px;">${h.session_id.slice(0, 8)}...</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterHistory() {
+            renderHistory();
+        }
+
+        async function resumeSession(sessionId) {
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ 启动中...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`/api/session/${sessionId}/resume`, { method: 'POST' });
+                const data = await res.json();
+
+                if (data.success) {
+                    btn.innerHTML = '✅ 已启动';
+                    setTimeout(() => {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                        // Refresh active sessions after a delay
+                        setTimeout(fetchSessions, 2000);
+                    }, 1500);
+                } else {
+                    btn.innerHTML = '❌ 失败';
+                    setTimeout(() => {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    }, 1500);
+                }
+            } catch (e) {
+                btn.innerHTML = '❌ 失败';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }, 1500);
+            }
+        }
+
+        async function fetchGroups() {
+            const res = await fetch('/api/groups');
+            const data = await res.json();
+
+            document.getElementById('total-count').textContent = data.total;
+            document.getElementById('all-count').textContent = data.total;
+            document.getElementById('ungrouped-count').textContent = data.ungrouped;
+            document.getElementById('group-count').textContent = Object.keys(data.groups).length;
+
+            // 更新分组列表
+            const groupList = document.getElementById('group-list');
+            // 移除旧的动态分组
+            groupList.querySelectorAll('.dynamic-group').forEach(el => el.remove());
+
+            // 添加新的分组
+            Object.entries(data.groups).sort((a, b) => b[1] - a[1]).forEach(([tag, count]) => {
+                const div = document.createElement('div');
+                div.className = 'group-item dynamic-group';
+                div.dataset.filter = `tag:${tag}`;
+                div.innerHTML = `
+                    <span>🏷️ ${tag}</span>
+                    <span class="group-count">${count}</span>
+                `;
+                div.onclick = () => setFilter(`tag:${tag}`);
+                groupList.appendChild(div);
+            });
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.group-item').forEach(el => {
+                el.classList.toggle('active', el.dataset.filter === filter);
+            });
+            renderSessions();
+        }
+
+        let expandedSessionId = null; // 记住当前展开的卡片
+
+        function renderSessions() {
+            const container = document.getElementById('session-list');
+
+            let filtered = sessions;
+            if (currentFilter === 'ungrouped') {
+                filtered = sessions.filter(s => !s.tags || s.tags.length === 0);
+            } else if (currentFilter.startsWith('tag:')) {
+                const tag = currentFilter.replace('tag:', '');
+                filtered = sessions.filter(s => s.tags && s.tags.includes(tag));
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>没有找到 Session</h3>
+                        <p>尝试切换分组或刷新</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(s => `
+                <div class="session-card" data-id="${s.iterm_id}">
+                    <div class="session-header" onclick="toggleSession('${s.iterm_id}')">
+                        <div>
+                            <div class="session-title">${escapeHtml(s.auto_title || s.clean_name)}</div>
+                            ${s.auto_title ? `<div style="color:#8b949e;font-size:11px;font-family:monospace;margin-top:2px;">${escapeHtml(s.clean_name)}</div>` : ''}
+                            <div class="session-info">
+                                ${s.project_path && !s.auto_title ? `
+                                    <div class="session-info-row">
+                                        <span class="icon">📁</span>
+                                        <span class="path">${escapeHtml(s.project_path)}</span>
+                                    </div>
+                                ` : ''}
+                                ${s.summary && !s.auto_title ? `
+                                    <div class="session-info-row">
+                                        <span class="icon">📝</span>
+                                        <span class="summary" title="${escapeHtml(s.summary)}">${escapeHtml(s.summary)}</span>
+                                    </div>
+                                ` : ''}
+                                ${s.last_active ? `
+                                    <div class="session-info-row">
+                                        <span class="icon">⏰</span>
+                                        <span class="time">${escapeHtml(s.last_active)}活跃</span>
+                                        ${s.message_count ? `<span style="color: #8b949e;">· ${s.message_count} 条消息</span>` : ''}
+                                    </div>
+                                ` : ''}
+                                ${s.last_tool ? `
+                                    <div class="session-info-row" style="margin-top:4px;">
+                                        <span class="icon">${s.last_tool.icon || '⚡'}</span>
+                                        <span style="color:#f0883e;">${escapeHtml(s.last_tool.label)}</span>
+                                        <span class="card-last-tool" title="${escapeHtml(s.last_tool.target)}">${escapeHtml(s.last_tool.target)}</span>
+                                    </div>
+                                ` : ''}
+                                ${s.tool_stats ? `
+                                    <div class="card-stats">
+                                        <span class="stat-item" title="读取操作"><span style="color:#58a6ff;">📖 ${s.tool_stats.reads}</span></span>
+                                        <span class="stat-item" title="写入操作"><span style="color:#7ee787;">✏️ ${s.tool_stats.writes}</span></span>
+                                        <span class="stat-item" title="执行命令"><span style="color:#f0883e;">⚡ ${s.tool_stats.execs}</span></span>
+                                        ${s.top_files?.length ? `<span style="color:#8b949e;">·</span>
+                                        ${s.top_files.map(f => `<span style="color:#a371f7;font-family:monospace;font-size:10px;" title="${escapeHtml(f)}">${escapeHtml(f.split('/').pop())}</span>`).join(' ')}` : ''}
+                                    </div>
+                                ` : ''}
+                            </div>
+                            <div class="session-meta">
+                                ${(s.tags || []).map(t => `
+                                    <span class="tag" data-tag="${t}">
+                                        ${t}
+                                        <span class="remove" onclick="event.stopPropagation(); removeTag('${s.iterm_id}', '${t}')">×</span>
+                                    </span>
+                                `).join('')}
+                                <span class="add-tag-btn" onclick="event.stopPropagation(); showTagInput('${s.iterm_id}')">+ 标签</span>
+                                <span class="tag-input-wrapper" id="tag-input-${s.iterm_id}">
+                                    <input class="tag-input"
+                                           placeholder="输入标签"
+                                           onkeydown="handleTagInput(event, '${s.iterm_id}')"
+                                           onblur="hideTagInput('${s.iterm_id}')">
+                                </span>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <button class="focus-btn" onclick="event.stopPropagation(); focusSession('${s.iterm_id}')" style="font-size:11px;padding:4px 10px;">
+                                🎯 定位
+                            </button>
+                            <button class="focus-btn" onclick="event.stopPropagation(); showPinModal('${s.iterm_id}')" style="background:${s.claude_session_id ? '#238636' : '#6e7681'};font-size:11px;padding:4px 10px;">
+                                ${s.claude_session_id ? '📌 已绑定' : '🔗 绑定'}
+                            </button>
+                            <span class="session-tty">${s.tty}</span>
+                            <span class="expand-icon">▶</span>
+                        </div>
+                    </div>
+                    <div class="session-details" id="details-${s.iterm_id}">
+                        <div class="loading">加载详情中...</div>
+                    </div>
+                </div>
+            `).join('');
+
+            // 恢复之前展开的卡片
+            if (expandedSessionId) {
+                const card = document.querySelector(`.session-card[data-id="${expandedSessionId}"]`);
+                if (card) {
+                    card.classList.add('expanded');
+                    loadSessionDetails(expandedSessionId);
+                }
+            }
+        }
+
+        async function toggleSession(id) {
+            const card = document.querySelector(`.session-card[data-id="${id}"]`);
+            const wasExpanded = card.classList.contains('expanded');
+
+            if (wasExpanded) {
+                card.classList.remove('expanded');
+                expandedSessionId = null;
+            } else {
+                // 先收起其他展开的卡片
+                document.querySelectorAll('.session-card.expanded').forEach(c => c.classList.remove('expanded'));
+                card.classList.add('expanded');
+                expandedSessionId = id;
+                await loadSessionDetails(id);
+            }
+        }
+
+        async function loadSessionDetails(id) {
+            const container = document.getElementById(`details-${id}`);
+            const session = sessions.find(s => s.iterm_id === id);
+
+            let infoHtml = '';
+
+            // 如果有 Claude session 匹配信息，显示详情
+            if (session?.claude_session_id) {
+                infoHtml += `
+                <div class="detail-section">
+                    <h4>🤖 Claude Code Session</h4>
+                    <div style="background: #21262d; border-radius: 6px; padding: 12px; font-size: 13px;">
+                        <div style="margin-bottom: 8px;">
+                            <span style="color: #8b949e;">Session ID:</span>
+                            <span style="color: #58a6ff; font-family: monospace;">${session.claude_session_id.slice(0, 8)}...</span>
+                        </div>
+                        ${session.project_path ? `
+                        <div style="margin-bottom: 8px;">
+                            <span style="color: #8b949e;">项目路径:</span>
+                            <span style="color: #7ee787; font-family: monospace;">${escapeHtml(session.project_path)}</span>
+                        </div>
+                        ` : ''}
+                        ${session.detected_cwd ? `
+                        <div style="margin-bottom: 8px;">
+                            <span style="color: #8b949e;">检测到 CWD:</span>
+                            <span style="color: #d2a8ff; font-family: monospace;">${escapeHtml(session.detected_cwd)}</span>
+                        </div>
+                        ` : ''}
+                        ${session.summary ? `
+                        <div style="margin-bottom: 8px;">
+                            <span style="color: #8b949e;">摘要:</span>
+                            <span style="color: #c9d1d9;">${escapeHtml(session.summary)}</span>
+                        </div>
+                        ` : ''}
+                        ${session.message_count ? `
+                        <div>
+                            <span style="color: #8b949e;">消息数:</span>
+                            <span style="color: #f0883e;">${session.message_count}</span>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+                `;
+            }
+
+            // 笔记区域
+            infoHtml += `
+                <div class="detail-section">
+                    <h4>📝 笔记</h4>
+                    <textarea class="note-input"
+                              placeholder="在这里记录这个 session 的重要信息..."
+                              onchange="updateNote('${id}', this.value)">${escapeHtml(session?.notes || '')}</textarea>
+                </div>
+            `;
+
+            // 如果没有匹配到 Claude session，显示提示
+            if (!session?.claude_session_id) {
+                infoHtml += `
+                <div class="detail-section">
+                    <p style="color: #8b949e; font-size: 13px;">
+                        💡 <strong>提示：</strong>未能自动匹配到 Claude Code session。<br>
+                        点击「🎯 定位窗口」确认内容，然后添加标签来组织。
+                    </p>
+                </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="detail-tabs">
+                    <div class="detail-tab active" onclick="switchDetailTab('${id}', 'info')">📋 详情</div>
+                    ${session?.claude_session_id ? `<div class="detail-tab" onclick="switchDetailTab('${id}', 'timeline')">📅 时间线</div>` : ''}
+                </div>
+                <div id="tab-info-${id}" class="tab-content active">${infoHtml}</div>
+                ${session?.claude_session_id ? `<div id="tab-timeline-${id}" class="tab-content"><div style="color:#8b949e;padding:20px;text-align:center;">点击加载时间线...</div></div>` : ''}
+            `;
+        }
+
+        async function switchDetailTab(id, tab) {
+            const card = document.querySelector(`.session-card[data-id="${id}"]`);
+            card.querySelectorAll('.detail-tab').forEach(t => {
+                t.classList.toggle('active', t.textContent.includes(tab === 'info' ? '详情' : '时间线'));
+            });
+            card.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(`tab-${tab}-${id}`);
+            if (target) target.classList.add('active');
+
+            if (tab === 'timeline') {
+                const session = sessions.find(s => s.iterm_id === id);
+                const claudeId = session?.claude_session_id;
+                if (!claudeId) return;
+                const tlContainer = document.getElementById(`tab-timeline-${id}`);
+                if (tlContainer.dataset.loaded) return;
+                tlContainer.innerHTML = '<div style="color:#8b949e;padding:20px;text-align:center;">加载中...</div>';
+                try {
+                    const res = await fetch(`/api/session/${claudeId}/timeline?limit=50`);
+                    const data = await res.json();
+                    tlContainer.dataset.loaded = 'true';
+                    tlContainer.dataset.offset = '50';
+                    tlContainer.dataset.claudeId = claudeId;
+                    tlContainer.innerHTML = renderTimeline(data.events, data.has_more, id);
+                } catch (e) {
+                    tlContainer.innerHTML = '<div style="color:#f85149;padding:20px;">加载失败</div>';
+                }
+            }
+        }
+
+        function renderTimeline(events, hasMore, itermId) {
+            if (!events?.length) return '<div style="color:#8b949e;padding:20px;">无操作记录</div>';
+            let lastDate = '';
+            let html = '<div class="timeline-container">' + events.map(e => {
+                let dateHeader = '';
+                const eventDate = e.timestamp?.slice(0, 10) || '';
+                if (eventDate && eventDate !== lastDate) {
+                    lastDate = eventDate;
+                    dateHeader = `<div style="padding:8px 8px 4px;color:#58a6ff;font-size:11px;font-weight:600;border-bottom:1px solid #30363d;margin-top:8px;">${eventDate}</div>`;
+                }
+                if (e.type === 'user_message') {
+                    return dateHeader + `<div class="timeline-event user-message">
+                        <span class="timeline-time">${e.time_display}</span>
+                        <span>💬 ${escapeHtml(e.text)}</span>
+                    </div>`;
+                }
+                return dateHeader + `<div class="timeline-event">
+                    <span class="timeline-time">${e.time_display}</span>
+                    <span class="timeline-icon">${e.icon}</span>
+                    <span class="timeline-label">${e.label}</span>
+                    <span class="timeline-target" title="${escapeHtml(e.target)}">${escapeHtml(e.target)}</span>
+                </div>`;
+            }).join('');
+            if (hasMore) {
+                html += `<div style="text-align:center;padding:12px;">
+                    <button class="btn" onclick="loadMoreTimeline('${itermId}')" style="font-size:12px;padding:6px 16px;">加载更早的记录...</button>
+                </div>`;
+            }
+            html += '</div>';
+            return html;
+        }
+
+        async function loadMoreTimeline(itermId) {
+            const tlContainer = document.getElementById(`tab-timeline-${itermId}`);
+            const claudeId = tlContainer.dataset.claudeId;
+            const offset = parseInt(tlContainer.dataset.offset || '0');
+            try {
+                const res = await fetch(`/api/session/${claudeId}/timeline?limit=50&offset=${offset}`);
+                const data = await res.json();
+                tlContainer.dataset.offset = String(offset + 50);
+                // Remove old "load more" button, append new events
+                const container = tlContainer.querySelector('.timeline-container');
+                const oldBtn = container.querySelector('div:last-child');
+                if (oldBtn?.querySelector('button')) oldBtn.remove();
+                let lastDateEl = container.querySelectorAll('[style*="color:#58a6ff"]');
+                let lastDate = lastDateEl.length ? lastDateEl[lastDateEl.length - 1].textContent : '';
+                let newHtml = data.events.map(e => {
+                    let dateHeader = '';
+                    const eventDate = e.timestamp?.slice(0, 10) || '';
+                    if (eventDate && eventDate !== lastDate) {
+                        lastDate = eventDate;
+                        dateHeader = `<div style="padding:8px 8px 4px;color:#58a6ff;font-size:11px;font-weight:600;border-bottom:1px solid #30363d;margin-top:8px;">${eventDate}</div>`;
+                    }
+                    if (e.type === 'user_message') {
+                        return dateHeader + `<div class="timeline-event user-message"><span class="timeline-time">${e.time_display}</span><span>💬 ${escapeHtml(e.text)}</span></div>`;
+                    }
+                    return dateHeader + `<div class="timeline-event"><span class="timeline-time">${e.time_display}</span><span class="timeline-icon">${e.icon}</span><span class="timeline-label">${e.label}</span><span class="timeline-target" title="${escapeHtml(e.target)}">${escapeHtml(e.target)}</span></div>`;
+                }).join('');
+                if (data.has_more) {
+                    newHtml += `<div style="text-align:center;padding:12px;"><button class="btn" onclick="loadMoreTimeline('${itermId}')" style="font-size:12px;padding:6px 16px;">加载更早的记录...</button></div>`;
+                }
+                container.insertAdjacentHTML('beforeend', newHtml);
+            } catch (e) {
+                console.error('Load more failed:', e);
+            }
+        }
+
+        function showTagInput(id) {
+            const wrapper = document.getElementById(`tag-input-${id}`);
+            wrapper.classList.add('active');
+            wrapper.querySelector('input').focus();
+            selectedSessionForTag = id;
+        }
+
+        function hideTagInput(id) {
+            setTimeout(() => {
+                const wrapper = document.getElementById(`tag-input-${id}`);
+                if (wrapper) {
+                    wrapper.classList.remove('active');
+                    wrapper.querySelector('input').value = '';
+                }
+            }, 200);
+        }
+
+        async function handleTagInput(event, id) {
+            if (event.key === 'Enter') {
+                const input = event.target;
+                const tag = input.value.trim();
+                if (tag) {
+                    await addTag(id, tag);
+                    input.value = '';
+                    hideTagInput(id);
+                }
+            } else if (event.key === 'Escape') {
+                hideTagInput(id);
+            }
+        }
+
+        async function addTag(id, tag) {
+            await fetch(`/api/session/${id}/tag`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tag })
+            });
+
+            // 更新本地数据
+            const session = sessions.find(s => s.iterm_id === id);
+            if (session) {
+                if (!session.tags) session.tags = [];
+                if (!session.tags.includes(tag)) session.tags.push(tag);
+            }
+
+            renderSessions();
+            fetchGroups();
+        }
+
+        async function removeTag(id, tag) {
+            await fetch(`/api/session/${id}/tag`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tag })
+            });
+
+            const session = sessions.find(s => s.iterm_id === id);
+            if (session && session.tags) {
+                session.tags = session.tags.filter(t => t !== tag);
+            }
+
+            renderSessions();
+            fetchGroups();
+        }
+
+        async function updateNote(id, note) {
+            await fetch(`/api/session/${id}/note`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ note })
+            });
+
+            const session = sessions.find(s => s.iterm_id === id);
+            if (session) session.notes = note;
+        }
+
+        async function focusSession(id) {
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ 定位中...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`/api/session/${id}/focus`, { method: 'POST' });
+                const data = await res.json();
+
+                if (data.success) {
+                    btn.innerHTML = '✅ 已定位';
+                    setTimeout(() => {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    }, 1500);
+                } else {
+                    btn.innerHTML = '❌ 失败';
+                    setTimeout(() => {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                    }, 1500);
+                }
+            } catch (e) {
+                btn.innerHTML = '❌ 失败';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }, 1500);
+            }
+        }
+
+        function expandAll() {
+            document.querySelectorAll('.session-card').forEach(card => {
+                if (!card.classList.contains('expanded')) {
+                    card.classList.add('expanded');
+                    loadSessionDetails(card.dataset.id);
+                }
+            });
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.session-card').forEach(card => {
+                card.classList.remove('expanded');
+            });
+        }
+
+        function refreshSessions() {
+            fetchSessions();
+            fetchGroups();
+        }
+
+        function updateStats() {
+            fetchGroups();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // === Pin session modal ===
+        let pinModalTarget = null;
+
+        async function showPinModal(itermId) {
+            pinModalTarget = itermId;
+            const session = sessions.find(s => s.iterm_id === itermId);
+
+            // Fetch recent sessions
+            const res = await fetch('/api/recent-sessions');
+            const recentSessions = await res.json();
+
+            let html = `<div class="pin-modal" onclick="if(event.target===this)closePinModal()">
+                <div class="pin-modal-content">
+                    <h3>🔗 绑定 Claude Session 到「${escapeHtml(session?.clean_name || '')}」</h3>
+                    ${session?.claude_session_id ? `<div style="margin-bottom:12px;"><button class="unpin-btn" onclick="unpinSession('${itermId}')">取消绑定</button></div>` : ''}
+                    <div style="margin-bottom:12px;">
+                        <input type="text" id="pin-search" placeholder="搜索 session..."
+                               oninput="filterPinOptions()"
+                               style="width:100%;padding:8px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#c9d1d9;font-size:13px;">
+                    </div>
+                    <div id="pin-options">
+                    ${recentSessions.map(rs => `
+                        <div class="pin-option" onclick="pinSession('${itermId}', '${rs.session_id}')"
+                             data-search="${escapeHtml((rs.auto_title || '') + ' ' + (rs.summary || '') + ' ' + (rs.first_prompt || '') + ' ' + (rs.project_path || '')).toLowerCase()}">
+                            <div class="pin-title">
+                                ${escapeHtml(rs.auto_title || rs.summary || rs.first_prompt || 'Untitled')}
+                                ${rs.session_id === session?.claude_session_id ? '<span class="pin-badge">当前</span>' : ''}
+                            </div>
+                            <div class="pin-meta">
+                                ${rs.project_path ? `📁 ${escapeHtml(rs.project_path)} · ` : ''}
+                                ${rs.last_active || '?'} · ${rs.message_count} 条消息 · ${rs.session_id.slice(0,8)}
+                            </div>
+                        </div>
+                    `).join('')}
+                    </div>
+                </div>
+            </div>`;
+
+            const div = document.createElement('div');
+            div.id = 'pin-modal-wrapper';
+            div.innerHTML = html;
+            document.body.appendChild(div);
+        }
+
+        function closePinModal() {
+            document.getElementById('pin-modal-wrapper')?.remove();
+            pinModalTarget = null;
+        }
+
+        function filterPinOptions() {
+            const search = document.getElementById('pin-search')?.value?.toLowerCase() || '';
+            document.querySelectorAll('.pin-option').forEach(el => {
+                el.style.display = el.dataset.search.includes(search) ? 'block' : 'none';
+            });
+        }
+
+        async function pinSession(itermId, claudeSessionId) {
+            await fetch(`/api/session/${itermId}/pin`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ claude_session_id: claudeSessionId })
+            });
+            closePinModal();
+            refreshSessions();
+        }
+
+        async function unpinSession(itermId) {
+            await fetch(`/api/session/${itermId}/pin`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ claude_session_id: '' })
+            });
+            closePinModal();
+            refreshSessions();
+        }
+
+        // 快速标签点击
+        document.getElementById('quick-tags').addEventListener('click', (e) => {
+            if (e.target.classList.contains('tag') && selectedSessionForTag) {
+                addTag(selectedSessionForTag, e.target.dataset.tag);
+                selectedSessionForTag = null;
+            }
+        });
+
+        // 分组过滤点击
+        document.querySelectorAll('.group-item').forEach(el => {
+            el.onclick = () => setFilter(el.dataset.filter);
+        });
+
+        // 初始化
+        fetchSessions();
+        fetchGroups();
+        fetchHistory();  // 预加载历史
+
+        // 自动刷新
+        setInterval(refreshSessions, 30000);
+    </script>
+</body>
+</html>
